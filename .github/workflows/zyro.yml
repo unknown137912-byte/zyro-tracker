@@ -5,6 +5,9 @@ on:
     - cron: "* * * * *"
   workflow_dispatch:
 
+permissions:
+  actions: write
+
 jobs:
   check-zyro:
     runs-on: ubuntu-latest
@@ -21,7 +24,21 @@ jobs:
       - name: Install requests
         run: pip install requests
 
+      - name: Restore previous status
+        uses: actions/cache/restore@v4
+        with:
+          path: zyro_status.txt
+          key: zyro-status
+          restore-keys: |
+            zyro-status-
+
       - name: Check Zyro
         env:
           DISCORD: ${{ secrets.DISCORD }}
         run: python tracker.py
+
+      - name: Save current status
+        uses: actions/cache/save@v4
+        with:
+          path: zyro_status.txt
+          key: zyro-status-${{ github.run_id }}
