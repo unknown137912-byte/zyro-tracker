@@ -31,7 +31,7 @@ jobs:
 
       - name: Check Zyro
         env:
-          DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
+          DISCORD_TOKEN: ${{ secrets.DISCORD }}
         run: python tracker.py
 
       - name: Save current status
