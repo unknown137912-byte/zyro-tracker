@@ -1,22 +1,17 @@
 import os
 import requests
 
-# Roblox user
 ROBLOX_ID = 9119008945
-
-# Your Discord user ID
 DISCORD_USER_ID = "845540756529348619"
 
-# This comes from the DISCORD secret in zyro.yml
-DISCORD_TOKEN = os.environ.get("DISCORD")
-
-if not DISCORD_TOKEN:
-    raise RuntimeError("DISCORD secret was not provided by GitHub Actions.")
+DISCORD_TOKEN = os.environ["DISCORD"]
 
 ROBLOX_URL = "https://presence.roblox.com/v1/presence/users"
 DISCORD_API = "https://discord.com/api/v10"
 
-# Check Zyro
+STATUS_FILE = "zyro_status.txt"
+
+# Check Roblox status
 response = requests.post(
     ROBLOX_URL,
     json={"userIds": [ROBLOX_ID]},
@@ -28,28 +23,39 @@ response.raise_for_status()
 data = response.json()
 presence = data["userPresences"][0]["userPresenceType"]
 
-status = "Online" if presence >= 1 else "Offline"
+if presence >= 1:
+    current_status = "online"
+    message = "🟢 Zyro is online!"
+else:
+    current_status = "offline"
+    message = "🔴 Zyro is offline!"
 
-print(f"Zyro is: {status}")
+print(f"Current status: {current_status}")
 
-# Previous status
-try:
-    with open("last_status.txt", "r") as f:
-        old_status = f.read().strip()
-except FileNotFoundError:
-    old_status = ""
+# Get previous status
+previous_status = None
 
-print(f"Previous status: {old_status or 'None'}")
+if os.path.exists(STATUS_FILE):
+    with open(STATUS_FILE, "r") as f:
+        previous_status = f.read().strip()
 
-# Send DM only when status changes
-if status == "Online":
+print(f"Previous status: {previous_status}")
+
+# First ever check: save status, don't send DM
+if previous_status is None:
+    print("First run — saving status without DM.")
+
+# Status changed: send DM
+elif previous_status != current_status:
+
+    print("STATUS CHANGED!")
 
     headers = {
         "Authorization": f"Bot {DISCORD_TOKEN}",
         "Content-Type": "application/json"
     }
 
-    # Create DM
+    # Create DM channel
     dm = requests.post(
         f"{DISCORD_API}/users/@me/channels",
         headers=headers,
@@ -57,17 +63,11 @@ if status == "Online":
         timeout=20
     )
 
-    print(f"Discord DM channel: {dm.status_code}")
     dm.raise_for_status()
 
     channel_id = dm.json()["id"]
 
-    # Message
-    if status == "Online":
-        message = "🟢 Zyro is online!"
-    else:
-        message = "🔴 Zyro is offline!"
-
+    # Send DM
     msg = requests.post(
         f"{DISCORD_API}/channels/{channel_id}/messages",
         headers=headers,
@@ -75,16 +75,15 @@ if status == "Online":
         timeout=20
     )
 
-    print(f"Discord message: {msg.status_code}")
     msg.raise_for_status()
 
-    print("✅ Discord DM sent!")
+    print(f"✅ Sent: {message}")
 
 else:
-    print("No notification needed.")
+    print("Status unchanged — no DM.")
 
 # Save current status
-with open("last_status.txt", "w") as f:
-    f.write(status)
+with open(STATUS_FILE, "w") as f:
+    f.write(current_status)
 
-print(f"Saved status: {status}")
+print(f"Saved status: {current_status}")
