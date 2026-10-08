@@ -4,7 +4,7 @@ import requests
 ROBLOX_ID = 9119008945
 DISCORD_USER_ID = "845540756529348619"
 
-DISCORD_TOKEN = os.environ["DISCORD_TOKEN"]
+DISCORD_TOKEN = os.environ["DISCORD"]
 
 ROBLOX_URL = "https://presence.roblox.com/v1/presence/users"
 DISCORD_API = "https://discord.com/api/v10"
