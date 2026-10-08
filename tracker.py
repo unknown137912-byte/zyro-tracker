@@ -5,22 +5,32 @@ ROBLOX_ID = 9119008945
 DISCORD_USER_ID = "845540756529348619"
 
 DISCORD_TOKEN = os.environ["DISCORD"]
+
 ROBLOX_URL = "https://presence.roblox.com/v1/presence/users"
 DISCORD_API = "https://discord.com/api/v10"
 STATUS_FILE = "zyro_status.txt"
 
-def get_roblox_status():
-    params = {"userIds": ROBLOX_ID}
-    resp = requests.get(ROBLOX_URL, params=params, timeout=20)
-    resp.raise_for_status()
-    data = resp.json()
-    presence = data["userPresences"][0]["userPresenceType"]
-    return "online" if presence >= 1 else "offline"
+# Check Roblox status - POST is required
+resp = requests.post(
+    ROBLOX_URL,
+    json={"userIds": [ROBLOX_ID]},
+    timeout=20
+)
+resp.raise_for_status()
 
-current_status = get_roblox_status()
-message = "🟢 Zyro is online!" if current_status == "online" else "🔴 Zyro is offline!"
+data = resp.json()
+presence = data["userPresences"][0]["userPresenceType"]
+
+if presence >= 1:
+    current_status = "online"
+    message = "🟢 Zyro is online!"
+else:
+    current_status = "offline"
+    message = "🔴 Zyro is offline!"
+
 print(f"Current status: {current_status}")
 
+# Get previous status
 previous_status = None
 if os.path.exists(STATUS_FILE):
     with open(STATUS_FILE, "r") as f:
@@ -28,14 +38,18 @@ if os.path.exists(STATUS_FILE):
 
 print(f"Previous status: {previous_status}")
 
+# First ever check: save status, don't send DM
 if previous_status is None:
     print("First run — saving status without DM.")
+# Status changed: send DM
 elif previous_status != current_status:
     print("STATUS CHANGED!")
+
     headers = {
         "Authorization": f"Bot {DISCORD_TOKEN}",
         "Content-Type": "application/json"
     }
+
     # Create DM channel
     dm = requests.post(
         f"{DISCORD_API}/users/@me/channels",
@@ -58,6 +72,7 @@ elif previous_status != current_status:
 else:
     print("Status unchanged — no DM.")
 
+# Save current status
 with open(STATUS_FILE, "w") as f:
     f.write(current_status)
 
