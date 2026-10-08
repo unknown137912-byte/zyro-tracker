@@ -2,38 +2,32 @@ name: Zyro Roblox Tracker
 
 on:
   schedule:
-    - cron: "* * * * *"
+    - cron: "* * * * *"   # GitHub may still throttle to ~5 min
   workflow_dispatch:
 
 permissions:
   contents: read
-  actions: write
 
 jobs:
   check-zyro:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-        with:
-          repository: unknown137912-byte/zyro-tracker
-          ref: main
-          token: ${{ github.token }}
 
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.x"
+          python-version: "3.11"
 
-      - name: Install requests
+      - name: Install dependencies
         run: pip install requests
 
       - name: Restore previous status
         uses: actions/cache/restore@v4
         with:
           path: zyro_status.txt
-          key: zyro-status-${{ github.run_id }}
+          key: zyro-status
           restore-keys: |
             zyro-status-
 
@@ -46,4 +40,4 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: zyro_status.txt
-          key: zyro-status-${{ github.run_id }}
+          key: zyro-status
