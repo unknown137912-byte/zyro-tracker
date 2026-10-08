@@ -36,7 +36,7 @@ except FileNotFoundError:
 if old_status and old_status != status:
 
     headers = {
-        "Authorization": f"Bot {DISCORD_TOKEN}",
+        "Authorization": f"Bot {DISCORD}",
         "Content-Type": "application/json"
     }
 
