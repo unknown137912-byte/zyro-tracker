@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  contents: read
   actions: write
 
 jobs:
@@ -15,6 +16,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          repository: unknown137912-byte/zyro-tracker
+          ref: main
+          token: ${{ github.token }}
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -28,7 +33,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: zyro_status.txt
-          key: zyro-status
+          key: zyro-status-${{ github.run_id }}
           restore-keys: |
             zyro-status-
 
