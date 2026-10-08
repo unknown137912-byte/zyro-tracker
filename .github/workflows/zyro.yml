@@ -1,0 +1,41 @@
+name: Zyro Roblox Tracker
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  check-zyro:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Install requests
+        run: pip install requests
+
+      - name: Restore previous status
+        uses: actions/cache/restore@v4
+        with:
+          path: last_status.txt
+          key: zyro-status-${{ github.run_id }}
+          restore-keys: |
+            zyro-status-
+
+      - name: Check Zyro
+        env:
+          DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
+        run: python tracker.py
+
+      - name: Save current status
+        uses: actions/cache/save@v4
+        with:
+          path: last_status.txt
+          key: zyro-status-${{ github.run_id }}
