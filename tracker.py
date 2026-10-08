@@ -42,7 +42,7 @@ except FileNotFoundError:
 print(f"Previous status: {old_status or 'None'}")
 
 # Send DM only when status changes
-if old_status and old_status != status:
+if status == "Online":
 
     headers = {
         "Authorization": f"Bot {DISCORD_TOKEN}",
