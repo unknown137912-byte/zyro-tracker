@@ -2,7 +2,7 @@ name: Zyro Roblox Tracker
 
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "* * * * *"
   workflow_dispatch:
 
 jobs:
@@ -10,24 +10,16 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5
+      - name: Setup Python
+        uses: actions/setup-python@v5
         with:
           python-version: "3.x"
 
-      - run: pip install requests
-
-      - name: Check secret
-        env:
-          DISCORD: ${{ secrets.DISCORD }}
-        run: |
-          if [ -z "$DISCORD" ]; then
-            echo "SECRET MISSING"
-            exit 1
-          else
-            echo "SECRET FOUND"
-          fi
+      - name: Install requests
+        run: pip install requests
 
       - name: Check Zyro
         env:
