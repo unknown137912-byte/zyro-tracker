@@ -33,7 +33,7 @@ jobs:
 
       - name: Check Zyro
         env:
-          DISCORD: ${{ secrets.DISCORD }}
+          DISCORD: ${{ secrets.discord }}
         run: python tracker.py
 
       - name: Save current status

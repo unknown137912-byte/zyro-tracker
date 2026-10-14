@@ -46,7 +46,7 @@ def save_state(state):
 
 def send_dm(content):
     """Send a DM to the user. Returns True on success, False on failure."""
-    token = os.environ.get("DISCORD")
+    token = os.environ.get("discord")
     if not token:
         print("WARNING: DISCORD secret not set - skipping DM.")
         return False
