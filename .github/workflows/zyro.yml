@@ -2,7 +2,7 @@ name: Zyro Roblox Tracker
 
 on:
   schedule:
-    - cron: "* * * * *"   # GitHub may still throttle to ~5 min
+    - cron: "*/10 * * * *"   # every 10 minutes
   workflow_dispatch:
 
 permissions:
@@ -26,7 +26,7 @@ jobs:
       - name: Restore previous status
         uses: actions/cache/restore@v4
         with:
-          path: zyro_status.txt
+          path: zyro_status.json
           key: zyro-status
           restore-keys: |
             zyro-status-
@@ -39,5 +39,5 @@ jobs:
       - name: Save current status
         uses: actions/cache/save@v4
         with:
-          path: zyro_status.txt
+          path: zyro_status.json
           key: zyro-status

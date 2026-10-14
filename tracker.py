@@ -1,79 +1,153 @@
 import os
+import json
+import datetime
+
 import requests
 
 ROBLOX_ID = 9119008945
 DISCORD_USER_ID = "845540756529348619"
 
-DISCORD_TOKEN = os.environ["DISCORD"]
-
 ROBLOX_URL = "https://presence.roblox.com/v1/presence/users"
 DISCORD_API = "https://discord.com/api/v10"
-STATUS_FILE = "zyro_status.txt"
+STATUS_FILE = "zyro_status.json"
 
-# Check Roblox status - POST is required
-resp = requests.post(
-    ROBLOX_URL,
-    json={"userIds": [ROBLOX_ID]},
-    timeout=20
-)
-resp.raise_for_status()
 
-data = resp.json()
-presence = data["userPresences"][0]["userPresenceType"]
+def get_roblox_status():
+    """Return 'online' or 'offline', or None if the check fails."""
+    try:
+        resp = requests.post(
+            ROBLOX_URL,
+            json={"userIds": [ROBLOX_ID]},
+            timeout=20,
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        presence = data["userPresences"][0]["userPresenceType"]
+        return "online" if presence >= 1 else "offline"
+    except Exception as e:
+        print(f"ERROR checking Roblox status: {e}")
+        return None
 
-if presence >= 1:
-    current_status = "online"
-    message = "🟢 Zyro is online!"
-else:
-    current_status = "offline"
-    message = "🔴 Zyro is offline!"
 
-print(f"Current status: {current_status}")
+def load_state():
+    if not os.path.exists(STATUS_FILE):
+        return None
+    try:
+        with open(STATUS_FILE, "r") as f:
+            return json.load(f)
+    except (json.JSONDecodeError, OSError):
+        return None
 
-# Get previous status
-previous_status = None
-if os.path.exists(STATUS_FILE):
-    with open(STATUS_FILE, "r") as f:
-        previous_status = f.read().strip()
 
-print(f"Previous status: {previous_status}")
+def save_state(state):
+    with open(STATUS_FILE, "w") as f:
+        json.dump(state, f)
 
-# First ever check: save status, don't send DM
-if previous_status is None:
-    print("First run — saving status without DM.")
-# Status changed: send DM
-elif previous_status != current_status:
+
+def send_dm(content):
+    """Send a DM to the user. Returns True on success, False on failure."""
+    token = os.environ.get("DISCORD")
+    if not token:
+        print("WARNING: DISCORD secret not set - skipping DM.")
+        return False
+    headers = {
+        "Authorization": f"Bot {token}",
+        "Content-Type": "application/json",
+    }
+    try:
+        dm = requests.post(
+            f"{DISCORD_API}/users/@me/channels",
+            headers=headers,
+            json={"recipient_id": DISCORD_USER_ID},
+            timeout=20,
+        )
+        dm.raise_for_status()
+        channel_id = dm.json()["id"]
+
+        msg = requests.post(
+            f"{DISCORD_API}/channels/{channel_id}/messages",
+            headers=headers,
+            json={"content": content},
+            timeout=20,
+        )
+        msg.raise_for_status()
+        return True
+    except Exception as e:
+        print(f"ERROR sending DM: {e}")
+        return False
+
+
+def format_duration(seconds):
+    seconds = max(0, int(seconds))
+    if seconds < 60:
+        return f"{seconds}s"
+    minutes, sec = divmod(seconds, 60)
+    if minutes < 60:
+        return f"{minutes}m" if sec == 0 else f"{minutes}m {sec}s"
+    hours, minutes = divmod(minutes, 60)
+    if hours < 24:
+        return f"{hours}h" if minutes == 0 else f"{hours}h {minutes}m"
+    days, hours = divmod(hours, 24)
+    return f"{days}d" if hours == 0 else f"{days}d {hours}h"
+
+
+def now_iso():
+    return datetime.datetime.now(datetime.timezone.utc).isoformat()
+
+
+def main():
+    current_status = get_roblox_status()
+    if current_status is None:
+        print("Roblox check failed - skipping this run.")
+        return
+    print(f"Current status: {current_status}")
+
+    state = load_state() or {}
+    previous_status = state.get("status")
+    online_since = state.get("online_since")
+
+    print(f"Previous status: {previous_status}")
+
+    # First ever check: just save state, no DM.
+    if previous_status is None:
+        print("First run - saving state without DM.")
+        save_state({"status": current_status})
+        return
+
+    # No transition: nothing to report.
+    if previous_status == current_status:
+        print("Status unchanged - no DM.")
+        return
+
+    # Status changed: send exactly one DM.
     print("STATUS CHANGED!")
 
-    headers = {
-        "Authorization": f"Bot {DISCORD_TOKEN}",
-        "Content-Type": "application/json"
-    }
+    if current_status == "online":
+        message = "\U0001f7e2 Zyro is online!"
+        new_state = {"status": "online", "online_since": now_iso()}
+    else:
+        duration = ""
+        if online_since:
+            try:
+                start = datetime.datetime.fromisoformat(online_since)
+                if start.tzinfo is None:
+                    start = start.replace(tzinfo=datetime.timezone.utc)
+                elapsed = (
+                    datetime.datetime.now(datetime.timezone.utc) - start
+                ).total_seconds()
+                duration = f" Online for {format_duration(elapsed)}."
+            except (ValueError, TypeError):
+                pass
+        message = f"\U0001f534 Zyro is offline.{duration}"
+        new_state = {"status": "offline"}
 
-    # Create DM channel
-    dm = requests.post(
-        f"{DISCORD_API}/users/@me/channels",
-        headers=headers,
-        json={"recipient_id": DISCORD_USER_ID},
-        timeout=20
-    )
-    dm.raise_for_status()
-    channel_id = dm.json()["id"]
+    if send_dm(message):
+        save_state(new_state)
+        print(f"Sent: {message}")
+    else:
+        # State NOT saved so the same transition retries on the next run.
+        print("DM send failed - state NOT saved, will retry next run.")
 
-    # Send DM
-    msg = requests.post(
-        f"{DISCORD_API}/channels/{channel_id}/messages",
-        headers=headers,
-        json={"content": message},
-        timeout=20
-    )
-    msg.raise_for_status()
-    print(f"✅ Sent: {message}")
-else:
-    print("Status unchanged — no DM.")
 
-# Save current status
-with open(STATUS_FILE, "w") as f:
-    f.write(current_status)
-
-print(f"Saved status: {current_status}")
+if __name__ == "__main__":
+    main()
