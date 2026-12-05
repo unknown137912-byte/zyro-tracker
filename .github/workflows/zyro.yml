@@ -2,21 +2,25 @@ name: Zyro Roblox Tracker
 
 on:
   schedule:
-    - cron: "*/10 * * * *"   # every 10 minutes
+    - cron: "*/5 * * * *"    # every 5 minutes (GitHub's shortest schedule interval)
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: zyro-tracker
+  cancel-in-progress: false
 
 jobs:
   check-zyro:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: "3.11"
 
@@ -24,20 +28,22 @@ jobs:
         run: pip install requests
 
       - name: Restore previous status
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: zyro_status.json
-          key: zyro-status
+          key: zyro-status-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             zyro-status-
+            zyro-status
 
       - name: Check Zyro
         env:
-          DISCORD: ${{ secrets.discord }}
+          DISCORD: ${{ secrets.DISCORD }}
         run: python tracker.py
 
       - name: Save current status
-        uses: actions/cache/save@v4
+        if: hashFiles('zyro_status.json') != ''
+        uses: actions/cache/save@v5
         with:
           path: zyro_status.json
-          key: zyro-status
+          key: zyro-status-${{ github.run_id }}-${{ github.run_attempt }}
