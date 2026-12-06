@@ -2,19 +2,23 @@ name: Zyro Roblox Tracker
 
 on:
   schedule:
-    - cron: "*/5 * * * *"    # every 5 minutes (GitHub's shortest schedule interval)
+    # Start at minute 2, then every 5 minutes. Avoids GitHub's busiest :00 minute.
+    - cron: "2/5 * * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# Never let an old/stuck check queue behind a newer check.
 concurrency:
   group: zyro-tracker
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   check-zyro:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -25,7 +29,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install dependencies
-        run: pip install requests
+        run: pip install --disable-pip-version-check requests
 
       - name: Restore previous status
         uses: actions/cache/restore@v5
