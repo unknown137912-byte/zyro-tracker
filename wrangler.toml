@@ -1,0 +1,12 @@
+name = "zyro-tracker-dispatcher"
+main = "cloudflare/worker.js"
+compatibility_date = "2026-12-06"
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+[vars]
+GITHUB_OWNER = "unknown137912-byte"
+GITHUB_REPO = "zyro-tracker"
+GITHUB_WORKFLOW = "zyro.yml"
+GITHUB_REF = "main"

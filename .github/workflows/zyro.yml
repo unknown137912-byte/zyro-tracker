@@ -1,15 +1,12 @@
 name: Zyro Roblox Tracker
 
 on:
-  schedule:
-    # Start at minute 2, then every 5 minutes. Avoids GitHub's busiest :00 minute.
-    - cron: "2/5 * * * *"
+  # Cloudflare Worker dispatches this workflow every 5 minutes.
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# Never let an old/stuck check queue behind a newer check.
 concurrency:
   group: zyro-tracker
   cancel-in-progress: true
