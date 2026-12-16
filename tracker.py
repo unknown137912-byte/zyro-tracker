@@ -12,14 +12,75 @@ DISCORD_API = "https://discord.com/api/v10"
 STATUS_FILE = "zyro_status.json"
 
 
+def _roblox_cookie_header():
+    """Build the Cookie header from the ROBLOX_COOKIE (or ROBLOSECURITY) env.
+
+    Roblox's presence API now requires an authenticated session (it returns
+    401 "Authentication token is missing" without one). Accept either:
+      - the raw .ROBLOSECURITY value, e.g. "ABC123|..."
+      - ".ROBLOSECURITY=ABC123|..." or a full Cookie header string
+    Returns None when no secret is configured.
+    """
+    raw = (
+        os.environ.get("ROBLOX_COOKIE")
+        or os.environ.get("ROBLOSECURITY")
+        or ""
+    ).strip()
+    if not raw:
+        return None
+    if raw.startswith(".ROBLOSECURITY=") or "=" in raw:
+        return raw
+    return f".ROBLOSECURITY={raw}"
+
+
 def get_roblox_status():
     """Return 'online' or 'offline', or None if the check fails."""
+    headers = {
+        "Content-Type": "application/json",
+        "Origin": "https://www.roblox.com",
+        "Referer": "https://www.roblox.com/",
+        "User-Agent": (
+            "Mozilla/5.0 (Linux; Android 10; Pixel 5) AppleWebKit/537.36 "
+            "(KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36"
+        ),
+    }
+    cookie = _roblox_cookie_header()
+    if cookie:
+        headers["Cookie"] = cookie
+
     try:
         resp = requests.post(
             ROBLOX_URL,
             json={"userIds": [ROBLOX_ID]},
+            headers=headers,
             timeout=20,
         )
+        # Roblox web POSTs with cookie auth often demand a CSRF token first:
+        # the 403 response carries it in the x-csrf-token header. Retry once.
+        if resp.status_code == 403:
+            csrf_token = resp.headers.get("x-csrf-token") or resp.headers.get(
+                "X-CSRF-Token"
+            )
+            if csrf_token:
+                headers["X-CSRF-TOKEN"] = csrf_token
+                resp = requests.post(
+                    ROBLOX_URL,
+                    json={"userIds": [ROBLOX_ID]},
+                    headers=headers,
+                    timeout=20,
+                )
+
+        if resp.status_code == 401:
+            print(
+                "ERROR checking Roblox status: 401 Unauthorized "
+                "(Authentication token is missing). The presence API "
+                "requires a logged-in session: add the ROBLOX_COOKIE "
+                "repository secret (the .ROBLOSECURITY cookie value "
+                "from roblox.com) - see Settings > Secrets and "
+                "variables > Actions."
+            )
+            return None
+
         resp.raise_for_status()
         data = resp.json()
         presence = data["userPresences"][0]["userPresenceType"]
@@ -123,7 +184,7 @@ def main():
     print("STATUS CHANGED!")
 
     if current_status == "online":
-        message = "\U0001f7e2 Zyro is online!"
+        message = "🟢 Zyro is online!"
         new_state = {"status": "online", "online_since": now_iso()}
     else:
         duration = ""
@@ -138,7 +199,7 @@ def main():
                 duration = f" Online for {format_duration(elapsed)}."
             except (ValueError, TypeError):
                 pass
-        message = f"\U0001f534 Zyro is offline.{duration}"
+        message = f"🔴 Zyro is offline.{duration}"
         new_state = {"status": "offline"}
 
     if send_dm(message):
