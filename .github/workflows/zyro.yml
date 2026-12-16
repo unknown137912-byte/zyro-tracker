@@ -40,6 +40,7 @@ jobs:
       - name: Check Zyro
         env:
           DISCORD: ${{ secrets.DISCORD }}
+          ROBLOX_COOKIE: ${{ secrets.ROBLOX_COOKIE }}
         run: python tracker.py
 
       - name: Save current status
